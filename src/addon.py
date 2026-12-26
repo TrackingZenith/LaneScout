@@ -76,6 +76,23 @@ def vpk(parts):
   payload+=content
  tree+=b'\0'
  return words([0x55aa1234,1,len(tree)])+tree+payload
+def recipe(hud,template,script,result):
+ # Ship copy instructions and new bytes, never the complete game HUD or script container.
+ import difflib
+ base=hud+template+script
+ out=io.BytesIO()
+ out.write(words([len(result)]))
+ for part in (result,hud,template):
+  out.write(hashlib.sha256(part).digest())
+ cursor=0
+ for source,start,count in difflib.SequenceMatcher(None,base,result,autojunk=False).get_matching_blocks():
+  literal=result[cursor:start]
+  if literal:out.write(words([len(literal)])+literal)
+  if count:out.write(words([0x80000000+count,source]))
+  cursor=start+count
+ verify(len(out.getvalue())<len(result)//2)
+ Path('reader.bin').write_bytes(out.getvalue())
+
 def build():
  team='panorama/layout/citadel_hud_top_bar_team.vxml_c'
  script='panorama/scripts/lanescout.vjs_c'
@@ -89,7 +106,8 @@ def build():
  root.insert(1,extra)
  out=replace(d,b'LaCo',encode(layout,la))
  js=Path('Scout.js').read_bytes()
- module=replace(script_template(),b'DATA',js)
+ template=script_template()
+ module=replace(template,b'DATA',js)
  parts={team:out,script:module}
  target=Path('Scout.vpk')
  verify(kv.read(io.BytesIO(block(out,b'LaCo')[1])).value==layout)
@@ -98,5 +116,6 @@ def build():
   candidate.write_bytes(vpk(parts))
   verify({key:data(t) for key,t in index(candidate)}==parts)
   os.replace(candidate,target)
+ recipe(d,template,js,target.read_bytes())
  print('Verified VPK entries and HUD layout',len(out),len(module),len(js))
 if __name__=='__main__':build()
