@@ -25,7 +25,6 @@ obj/
 screens/
 *.png
 *.jpg
-!docs/launcher.png
 
 # Local study data
 *.json.gz
@@ -33,11 +32,11 @@ screens/
 *.npz
 *.stats
 *.bin
-study/model.tsv
+tests/replay/model.tsv
 
-study/reference.txt
-study/form.tsv
-study/lib/
+tests/replay/reference.txt
+tests/replay/form.tsv
+tests/replay/lib/
 *.json.tmp
 
 # Credentials, captures and local debugging
