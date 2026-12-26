@@ -1,7 +1,7 @@
 # Windows setup
 
 1. Close Deadlock and sign in to Steam.
-2. [Download LaneScout.exe](https://github.com/TrackingZenith/LaneScout/raw/bb8e2932a75c4707a7c7f6921526ae252b85c0ca/LaneScout.exe) and save it somewhere you control. Run it as a normal user.
+2. [Download LaneScout.exe](https://github.com/TrackingZenith/LaneScout/releases/download/v5.2/LaneScout.exe) and save it somewhere you control. Run it as a normal user.
 3. Click **Set up and launch**. If the reader is already installed, click **Launch Deadlock**.
 4. Queue for a normal 6v6 and press **Alt+Tab** during swaps. Lower scores suggest an easier matchup. Make the swap in Deadlock.
 
