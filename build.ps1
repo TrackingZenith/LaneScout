@@ -1,0 +1,14 @@
+$ErrorActionPreference = 'Stop'
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    & python -B addon.py
+    if($LASTEXITCODE -ne 0){throw 'Reader build failed. See README.md for requirements.'}
+    $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+    $files = @('Laning.cs','Prediction.cs','Core.cs','Feeds.cs','Detect.cs')
+    $opts = @('/nologo','/optimize+','/codepage:65001','/resource:heroes.tsv,heroes.tsv','/resource:model.tsv,model.tsv','/r:System.Web.Extensions.dll','/r:System.Xaml.dll',"/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll")
+    $files += @('App.cs','SteamTrust.cs','Layout.cs','Dialogs.cs','Chrome.cs')
+    $opts += @('/resource:form.tsv,form.tsv')
+    $opts += @('/target:winexe','/out:LaneScout.exe','/win32icon:Scout.ico','/resource:Scout.vpk,Scout.vpk','/r:System.Windows.Forms.dll')
+    & "$fx\csc.exe" $opts $files
+    if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
+} finally { Pop-Location }
