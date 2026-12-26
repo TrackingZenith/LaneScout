@@ -10,7 +10,7 @@ Run these commands from this directory on Windows x64 with Python 3.12 and the .
 python -m pip install numpy pandas requests lightgbm
 ```
 
-The original queries used [Deadlock API’s public data lake](https://deadlock-api.com/data-dumps). Check [current availability and limits](https://api.deadlock-api.com/docs) before using the legacy SQL endpoint. The fetch script spaces calls and stops on an error. Each argument specifies a December 2026 day, start hour and exclusive end hour, in UTC. The following windows correspond to successful downloads only.
+The original queries used [Deadlock API's public data lake](https://deadlock-api.com/data-dumps). Check [current availability and limits](https://api.deadlock-api.com/docs) before using the legacy SQL endpoint. The fetch script spaces calls and stops on an error. Each argument specifies a December 2026 day, start hour and exclusive end hour, in UTC. The following windows correspond to successful downloads only.
 
 ```powershell
 python fetch.py 15-0-12 17-12-24 18-0-12 19-0-12 20-0-12 20-12-24 21-0-12 21-12-24 22-0-12 22-12-20
@@ -35,6 +35,6 @@ python train.py
 python train.py --refit
 ```
 
-The replay writes 54 profile features, the previous model’s form score and a count of previous games with the same partner. The partner count was explored but excluded from the final model. Within-team ridge regression fits the 54 features plus two population effects and three faction-by-lane effects. Shallow trees fit the remaining player signal. The first command for training uses December 20 for fitting and December 21 for validation. The refit includes both days up to the cutoff, leaving December 22 untouched.
+The replay writes 54 profile features, the previous model's form score and a count of previous games with the same partner. The partner count was explored but excluded from the final model. Within-team ridge regression fits the 54 features plus two population effects and three faction-by-lane effects. Shallow trees fit the remaining player signal. The first command for training uses December 20 for fitting and December 21 for validation. The refit includes both days up to the cutoff, leaving December 22 untouched.
 
-The candidate goes into this study directory. The app still uses the parent model files. For an exact C# versus LightGBM comparison, use a separate working copy, place the candidate `form.tsv` in its parent folder and run `.\replay.ps1` followed by `python evaluate.py`. This checks predictions against the Python reference model generated during that same fit. Keep a fresh later test period when changing the method further.
+The candidate goes into this study directory. The app still uses the model files in `src`. For an exact C# versus LightGBM comparison, use a separate working copy, place the candidate `form.tsv` in `src` at the project root and run `.\replay.ps1` followed by `python evaluate.py`. This checks predictions against the Python reference model generated during that same fit. Keep a fresh later test period when changing the method further.
