@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -34,6 +33,8 @@ internal partial class Scout:Window {
             CheckSession();
             if(running){Message("Deadlock is already running. Close it before relaunching with logging.");return;}
             var steam=Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamExe",""));
+            ReadInstall();
+            if(!hasReader||!addonsEnabled){Message("The swap reader needs setup. Try again.");return;}
             if(!Data.SteamPath(steam)){
                 Message("Couldn’t verify Steam’s local installation. Add -condebug to Deadlock's launch options and start it from Steam.");return;
             }
@@ -54,9 +55,12 @@ internal partial class Scout:Window {
     Dictionary<string,Result> cache=new Dictionary<string,Result>();
     readonly Dictionary<string,Task<Result>> loading=new Dictionary<string,Task<Result>>();
     [STAThread] public static void Main(string[] args){
-        Data.Init();var app=new Application();
-        var window=new Scout();
-        app.Run(window);
+        bool first;
+        using(var instance=new System.Threading.Mutex(false,@"Local\LaneScout.Desktop",out first)){
+            if(!first){MessageBox.Show("Lane Scout is already running. Use Alt+Tab to open it.","Lane Scout");return;}
+            Data.Init();
+            new Application().Run(new Scout());
+        }
     }
     public Scout(){
         SetupStyle();ReadInstall();Redraw();
@@ -70,6 +74,7 @@ internal partial class Scout:Window {
         try{
             bool priorRunning=running,priorReady=readerSeen,priorLog=currentLog,priorStale=stale,priorStarted=log.Started;
             if(polls%5==0)CheckSession();
+            if(settingUp)return;
             if(launchRequested!=0&&(running||Data.Now-launchRequested>40)){
                 launchRequested=0;
                 if(!running&&board==null&&!busy)Message("Deadlock hasn’t opened yet. Check Steam or try again.");
@@ -209,18 +214,24 @@ internal partial class Scout:Window {
         page=View.Main;session++;version++;lastHud="";board=null;stats=null;review=false;busy=false;status="";
         if(live!=null){live.Dispose();live=null;}active=0;log=new LogReader();Redraw();Tick();
     }
-    static byte[] Addon(){
-        using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Scout.vpk"))
-        using(var mem=new MemoryStream()){s.CopyTo(mem);return mem.ToArray();}
+    bool settingUp;
+    static byte[] ReadReader(string file){
+        if(!Data.Local(file))return new byte[0];
+        using(var input=new BinaryReader(File.OpenRead(file))){
+            if(input.BaseStream.Length!=ReaderPackage.Size)return new byte[0];
+            return input.ReadBytes(ReaderPackage.Size);
+        }
+    }
+    static bool IsReader(string file){
+        return ReaderPackage.Matches(ReadReader(file));
     }
     string Folder{get{return String.IsNullOrEmpty(path)?"":Path.Combine(Path.GetDirectoryName(path),"addons");}}
     void ReadInstall(){
         hasReader=false;readerFile="";addonsEnabled=Data.AddonsEnabled(path);
         if(!Data.GameDirectory(path)||!Data.Local(Folder)||!Directory.Exists(Folder))return;
         try{
-            byte[] data=Addon();
-            foreach(string f in Directory.GetFiles(Folder,"pak*_dir.vpk")){
-                if(Data.Local(f)&&new FileInfo(f).Length==data.Length&&File.ReadAllBytes(f).SequenceEqual(data)){readerFile=f;hasReader=true;break;}
+            foreach(string f in Directory.EnumerateFiles(Folder,"pak*_dir.vpk")){
+                if(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f),@"^pak[0-9]{2}_dir\.vpk$")&&Data.Local(f)&&new FileInfo(f).Length==ReaderPackage.Size&&IsReader(f)){readerFile=f;hasReader=true;break;}
             }
         }catch{}
     }
@@ -245,31 +256,91 @@ internal partial class Scout:Window {
             }
         }
     }
-    void ReaderAction(){
-        string problem=null;
+    static void RequireClosed(){
+        var games=Process.GetProcessesByName("deadlock");
+        foreach(var game in games)game.Dispose();
+        if(games.Length!=0)throw new InvalidDataException("Close Deadlock before changing the swap reader.");
+    }
+    static void SafeSetup(string log,byte[] package,string existing){
+        RequireClosed();
+        var dir=Path.GetDirectoryName(log);
+        string folder=Path.Combine(dir,"addons");
+        if(!Data.GameDirectory(log)||!Data.Local(folder))throw new InvalidDataException("Check the local game folder.");
+        if(!Data.AddonsEnabled(log)&&GameSetup.OtherFiles(dir,existing))
+            throw new InvalidDataException("Other add-ons are present. Enable them in your mod manager first.");
+        if(existing!=""){
+            if(!IsReader(existing))throw new InvalidDataException("Reader changed. Try again.");
+            GameSetup.Change(log,true,existing);
+            return;
+        }
+        if(!ReaderPackage.Matches(package))throw new InvalidDataException("Reader verification failed.");
+        Directory.CreateDirectory(folder);
+        string dest=null;
+        for(int n=1;n<=99;n++){
+            var candidate=Path.Combine(folder,"pak"+n.ToString("00")+"_dir.vpk");
+            if(Data.Local(candidate)&&!File.Exists(candidate)&&!Directory.Exists(candidate)){dest=candidate;break;}
+        }
+        if(dest==null)throw new InvalidDataException("No free add-on slot.");
+        string pending=Path.Combine(folder,".lanescout-"+Guid.NewGuid().ToString("N")+".tmp");
+        bool staged=false,installed=false;
         try{
-            if(Process.GetProcessesByName("deadlock").Length!=0)throw new InvalidOperationException("Close Deadlock before changing the swap reader.");
-            if(!Data.GameDirectory(path)||!Data.Local(Folder))throw new InvalidOperationException("Check the game log path in Settings.");
-            bool remove=hasReader;
+            using(var stream=new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                staged=true;stream.Write(package,0,package.Length);stream.Flush(true);
+            }
+            RequireClosed();
+            if(!IsReader(pending)||!Data.Local(dest))throw new IOException();
+            File.Move(pending,dest);staged=false;installed=true;
+            GameSetup.Change(log,true,dest);
+        }catch{
+            if(installed)RemoveVerifiedReader(dest,package);
+            throw;
+        }finally{if(staged&&Data.Local(pending))File.Delete(pending);}
+    }
+    async Task<bool> Configure(bool remove){
+        if(settingUp)return false;
+        string log=path,expected=readerFile;
+        settingUp=true;status="";page=View.Main;Redraw();
+        try{
+            RequireClosed();
+            using(var identity=System.Security.Principal.WindowsIdentity.GetCurrent()){
+                if(new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+                    throw new InvalidDataException("Reopen Lane Scout without administrator privileges.");
+            }
+            if(!Data.GameDirectory(log)||!Data.Local(Folder))throw new InvalidDataException("Check the local game folder.");
             ReadInstall();
-            if(hasReader!=remove)throw new InvalidOperationException("The addons folder changed. Check the reader's current status.");
+            if(readerFile!=expected)throw new InvalidDataException("Reader changed. Please retry.");
+            if(!remove&&!addonsEnabled&&GameSetup.OtherFiles(Path.GetDirectoryName(log),expected))
+                throw new InvalidDataException("Other add-ons are present. Enable them in your mod manager first.");
             if(remove){
-                RemoveVerifiedReader(readerFile,Addon());
+                if(!hasReader)throw new InvalidDataException("The original reader is missing.");
+                byte[] verified=ReadReader(expected);
+                if(!ReaderPackage.Matches(verified))throw new IOException();
+                bool enabled=addonsEnabled;
+                GameSetup.Change(log,false,expected);
+                try{RemoveVerifiedReader(expected,verified);}
+                catch{
+                    if(enabled&&!Data.AddonsEnabled(log)&&IsReader(expected))GameSetup.Change(log,true,expected);
+                    throw;
+                }
             }else{
-                if(!addonsEnabled)throw new InvalidOperationException("Enable add-ons first, then try again.");
-                Directory.CreateDirectory(Folder);
-                var bytes=Addon();
-                int n=1;
-                while(n<=99&&File.Exists(Path.Combine(Folder,"pak"+n.ToString("00")+"_dir.vpk")))n++;
-                if(n>99)throw new InvalidOperationException("No free add-on slot.");
-                string dest=Path.Combine(Folder,"pak"+n.ToString("00")+"_dir.vpk");
-                using(var stream=new FileStream(dest,FileMode.CreateNew,FileAccess.Write,FileShare.None))stream.Write(bytes,0,bytes.Length);
+                var bytes=hasReader?null:await Task.Run(()=>ReaderPackage.Build(Path.GetDirectoryName(log)));
+                if(closed||path!=log)return false;
+                ReadInstall();
+                if(readerFile!=expected)throw new InvalidDataException("Reader changed. Please retry.");
+                SafeSetup(log,bytes,expected);
             }
             ReadInstall();
-            status="";
-        }catch(Exception e){problem=e.Message;}
-        Redraw();
-        if(problem!=null)Message(problem);
+            if(remove?hasReader:(!hasReader||!addonsEnabled))throw new IOException();
+            return true;
+        }catch(InvalidDataException e){status=e.Message;}
+        catch(System.Net.WebException){status="Can't verify the reader template. Check your connection and retry.";}
+        catch(UnauthorizedAccessException){status="Game folder is read-only. Check your Steam library permissions.";}
+        catch(Exception){status="Setup couldn't finish. Close the game and check your files.";}
+        finally{settingUp=false;ReadInstall();if(!closed)Redraw();}
+        return false;
+    }
+    async void SetupAndLaunch(){
+        if(await Configure(false)&&!closed)LaunchGame();
     }
 }
 }

@@ -29,13 +29,16 @@ internal partial class Scout {
         bool launching=launchRequested!=0;
         Button main=null;
         string title="",note="";
-        if(busy)title="Loading last match…";
+        if(settingUp)title="Updating swap reader...";
+        else if(busy)title="Loading last match…";
         else if(me==0){main=ActionText("Choose Steam account",()=>Go(View.Accounts),null,true);}
         else if(inLobby)title=log.Started?"Swaps have ended":"Waiting for opponents…";
         else if(!running&&launching)title="Starting Deadlock…";
         else if(!running&&String.IsNullOrEmpty(path))main=ActionText("Find Deadlock",()=>Go(View.Accounts),"folder",true);
-        else if(!running&&(!hasReader||!addonsEnabled))
-            main=ActionText(hasReader?"Check swap reader":"Enable swap reader",()=>Go(View.Reader),null,true);
+        else if(!running&&(!hasReader||!addonsEnabled)){
+            main=ActionText("Set up and launch",SetupAndLaunch,"play",true);
+            note="Installs the HUD reader and enables add-ons. Names and Steam IDs go in the local game log.";
+        }
         else if(!running)main=ActionText("Launch Deadlock",LaunchGame,"play",true);
         else if(stale){title="Game log disconnected";note="Close Deadlock and launch it here to start logging.";}
         else if(!currentLog)title="Connecting to Deadlock…";
@@ -49,12 +52,12 @@ internal partial class Scout {
         }
         if(!launching&&!String.IsNullOrEmpty(status)&&status!=title)note=status;
         if(note!="")s.Children.Add(M(Body(note,13,stale?Error:Muted),0,6,0,4));
-        if(!inLobby&&!busy&&me>0&&!launching){
+        if(!settingUp&&!inLobby&&!busy&&me>0&&!launching){
             var last=ActionText("Last match",Recent,"history");
             last.HorizontalAlignment=HorizontalAlignment.Center;
             s.Children.Add(M(last,0,9));
         }
-        Present(Bar("Lane Scout",null,true),M(s,22,7,22,main==null||s.Children.Count==1?20:12),360,"home");
+        Present(Bar("Lane Scout",null,!settingUp),M(s,22,7,22,main==null||s.Children.Count==1?20:12),360,"home");
     }
     FrameworkElement Portrait(Hero h){
         var initial=T(h.Name.Substring(0,1),15,Muted,true);

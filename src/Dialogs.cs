@@ -80,28 +80,27 @@ internal partial class Scout {
         if(!found){
             s.Children.Add(Body("Choose Deadlock’s game folder to set up the reader.",14,Ink));
             s.Children.Add(M(ActionText("Find Deadlock",delegate {page=View.Settings;Go(View.Accounts);},"folder",true),0,18));
-        }else if(!addonsEnabled&&!readerSeen){
-            s.Children.Add(M(Body("Enable add-ons in Deadlock Mod Manager or follow the manual setup in the guide.",14,Ink),0,hasReader?12:0));
-            s.Children.Add(M(ActionText("Check again",delegate{ReadInstall();if(addonsEnabled&&hasReader)Go(View.Main);else Reader();},null,true),0,18));
-        }else if(!hasReader){
-            s.Children.Add(Body("Adds one HUD file so Lane Scout can read teams and lanes from the game log during swaps.",14,Ink));
-        }
-        if(found&&(hasReader||addonsEnabled)){
+        }else{
+            if(!hasReader||!addonsEnabled){
+                s.Children.Add(M(Body("Installs the HUD reader and enables add-ons if needed. Names and Steam IDs go in the local log.",13),0,10));
+                var setup=ActionText("Set up reader",async delegate{await Configure(false);},null,true);
+                setup.IsEnabled=!running;
+                s.Children.Add(M(setup,0,14));
+            }
+            if(hasReader){
+                var remove=ActionText("Remove reader",()=>Go(View.Remove));
+                remove.IsEnabled=!running;
+                s.Children.Add(M(remove,0,14));
+            }
             if(running)s.Children.Add(M(Body("Close Deadlock to change the reader.",13),0,12));
-            var action=ActionText(hasReader?"Remove reader":"Enable reader",delegate{
-                if(hasReader){Go(View.Remove);return;}
-                page=View.Main;ReaderAction();
-            },null,!hasReader);
-            action.IsEnabled=!running;
-            s.Children.Add(M(action,0,16));
         }
         PanelPage("Swap reader",s,396);
     }
     void ConfirmRemove(){
-        var del=ActionText("Remove",delegate{page=View.Main;ReaderAction();},null,true);
+        var del=ActionText("Remove",async delegate{await Configure(true);},null,true);
         del.IsEnabled=!running;
         var cancel=ActionText("Cancel",Back);cancel.HorizontalAlignment=HorizontalAlignment.Left;
-        var s=Stack(Body(running?"Close Deadlock before removing the reader.":"Only "+Path.GetFileName(readerFile)+" will be removed.",14),
+        var s=Stack(Body(running?"Close Deadlock before removing the reader.":"Remove "+Path.GetFileName(readerFile)+" and undo unused Lane Scout settings?",14),
             M(Ends(cancel,del),0,18));
         Present(Bar("Remove swap reader?",Back),M(s,23,8,23,22),396,"remove");
     }

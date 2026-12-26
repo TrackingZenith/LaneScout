@@ -39,7 +39,7 @@ internal static class Feeds {
     static HttpWebRequest Request(string url,int timeout,bool portrait=false) {
         if(!portrait&&!url.StartsWith(Host,StringComparison.Ordinal))throw new InvalidDataException("Unexpected service address.");
         var req=(HttpWebRequest)WebRequest.Create(url);
-        req.UserAgent="LaneScout/5.1 (Windows; Deadlock lane companion)";
+        req.UserAgent="LaneScout/5.2 (Windows; Deadlock lane companion)";
         req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
         req.Timeout=timeout; req.ReadWriteTimeout=timeout;
         req.AllowAutoRedirect=false;
