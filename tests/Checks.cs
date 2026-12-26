@@ -72,6 +72,33 @@ class Checks {
     public static void Main(){
         Data.Init();
         TestSides();
+        string example="SearchPaths\r\n{\r\n\tGame_UILanguage citadel_*LANGUAGE*\r\n\tGame_LowViolence citadel_lv\r\n\tGame citadel\r\n\tGame core\r\n}\r\n";
+        string enabled=GameSetup.Enable(example);
+        Check(enabled.Contains("citadel/addons")&&enabled.Contains("Game_LowViolence citadel_lv")&&enabled.Contains("Write\tcore\r\n"),"Enable stock mounts while preserving language and line endings");
+        bool refused=false;
+        try{GameSetup.Enable(example.Replace("Game core","Game custom"));}catch(InvalidDataException){refused=true;}
+        Check(refused,"Leave custom search paths intact");
+        refused=false;
+        try{GameSetup.Enable(enabled);}catch(InvalidDataException){refused=true;}
+        Check(refused,"Never duplicate settings");
+        string sandbox=Path.Combine(Path.GetTempPath(),"LaneScout-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(sandbox);
+        try{
+            string logPath=Path.Combine(sandbox,"console.log"),gameInfo=Path.Combine(sandbox,"gameinfo.gi");
+            File.WriteAllText(Path.Combine(sandbox,"pak01_dir.vpk"),"test");
+            File.WriteAllText(gameInfo,example,new UTF8Encoding(true));
+            var stockBytes=File.ReadAllBytes(gameInfo);
+            GameSetup.Change(logPath,true,"");
+            Check(Data.AddonsEnabled(logPath)&&Directory.GetFiles(sandbox,"*.bak").Length==1,"Back up stock settings before switching on add-ons");
+            GameSetup.Change(logPath,true,"");
+            Check(Directory.GetFiles(sandbox,"*.bak").Length==1,"Leave working setups alone");
+            File.AppendAllText(gameInfo,"// later edit\r\n");
+            GameSetup.Change(logPath,false,"");
+            Check(File.ReadAllBytes(gameInfo).SequenceEqual(stockBytes.Concat(Encoding.UTF8.GetBytes("// later edit\r\n"))),"Restore stock paths without losing later edits or BOM");
+        }finally{
+            foreach(var file in Directory.GetFiles(sandbox))File.Delete(file);
+            Directory.Delete(sandbox);
+        }
         var tagged=new LogReader();
         tagged.Consume("Lobby 1 for Match 90 created");
         tagged.Consume(Team(true).Replace("Test11","Waiting for Match 1"));
