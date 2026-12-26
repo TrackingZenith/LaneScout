@@ -1,8 +1,36 @@
-# Setup
+# Windows setup
 
-Lane Scout uses a HUD add-on. Valve has not confirmed approval. [Read the risks](SECURITY.md) before playing.
+1. Close Deadlock and sign in to Steam.
+2. [Download LaneScout.exe](https://github.com/TrackingZenith/LaneScout/raw/bb8e2932a75c4707a7c7f6921526ae252b85c0ca/LaneScout.exe) and save it somewhere you control. Run it as a normal user.
+3. Click **Set up and launch**. If the reader is already installed, click **Launch Deadlock**.
+4. Queue for a normal 6v6 and press **Alt+Tab** during swaps. Lower scores suggest an easier matchup. Make the swap in Deadlock.
 
-## Build on Windows
+The EXE is portable. Keep it and open it each time you play. It requires Windows x64 with .NET Framework 4.8, Steam, Deadlock and an internet connection. You don't need Python, a mod manager or an API key to play.
+
+## Verify the download
+
+Version 5.2 is unsigned. Windows may show an unknown publisher warning. Check the file before opening it. In PowerShell from the download folder, run `Get-FileHash .\LaneScout.exe -Algorithm SHA256`. The expected SHA-256 is
+
+```text
+1a14e20fd098e50f0a1c098592a6e861489f2310a7a2ef5a7dd915407da1a7ab
+```
+
+If the hash differs, don't run the file.
+
+## Setup and removal
+
+The first setup builds the HUD reader from your local game files. If add-ons are disabled, Lane Scout backs up `gameinfo.gi` beside the original and adds the required search paths. It leaves working mod manager settings intact. [Read the privacy and game risks](SECURITY.md).
+
+Close Deadlock and select **Settings > Swap reader > Remove reader** before deleting the EXE. Removal undoes Lane Scout's settings when the marked entries are unchanged and no other add-ons rely on them. Backups and game logs stay on your PC.
+
+## Troubleshooting
+
+- **Other add-ons or custom settings** - Lane Scout won't automatically enable unknown files. Check the folder and use your existing mod manager to enable trusted add-ons.
+- **Account or game missing** - Open **Settings > Steam and game log**. Select `console.log` or `gameinfo.gi` in the local citadel folder. Network drives and linked folders are unsupported.
+- **Steam verification or logging failed** - Set `-condebug` in Deadlock's Steam launch options and start the game from Steam.
+- **HUD or template changed** - Check for an updated build. After game patches, use the original EXE to remove its reader before installing a different reader version.
+
+## Optional source build
 
 Install Deadlock through Steam. Use 64-bit Windows with .NET Framework 4.8 and 64-bit Python 3.12. Download the source ZIP from GitHub, extract it and open PowerShell in the folder containing `build.ps1`.
 
@@ -14,25 +42,3 @@ python -m venv .venv
 
 The build creates `LaneScout.exe` in that folder. If it cannot find Deadlock, set `DEADLOCK_CITADEL` to the full path of your `Deadlock\game\citadel` folder and rerun the build.
 
-## Play
-
-1. Sign in to Steam and close Deadlock.
-2. Open **LaneScout.exe** and select **Enable swap reader** if prompted.
-3. Click **Launch Deadlock** and queue for a normal 6v6.
-4. Press **Alt+Tab** during swaps. Lower scores mean an easier estimated matchup. Make the swap in Deadlock.
-
-The next lobby replaces the previous result automatically.
-
-## Troubleshooting
-
-**Add-ons disabled**  
-Enable modded play in [Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/main/apps/docs/content/docs/using-mod-manager/getting-started.mdx), launch once and close the game. Alternatively, back up `gameinfo.gi` and follow the [manual setup](https://wiki.divineskins.gg/en/docs/deadlock/getting-started/install-by-hand) for `SearchPaths`. The game must load `citadel/addons` before `citadel`. Lane Scout installs the reader itself.
-
-**Account or game missing**  
-Open **Settings > Steam and game log**. Enter your own Steam ID and select `console.log` or `gameinfo.gi` from the local citadel folder. Network drives and linked folders are unsupported.
-
-**Steam verification failed or log disconnected**  
-Set `-condebug` in the game's Steam launch options and restart Deadlock through Steam.
-
-**Waiting for lanes**  
-Check **Settings > Swap reader**. After updates, check that add-ons are still enabled. Close Deadlock before removing the reader. Use the original app version to remove an older reader.
