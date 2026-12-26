@@ -1,4 +1,7 @@
-$ErrorActionPreferencePush-Location -LiteralPath (Join-Path $PSScriptRoot 'src')
+$ErrorActionPreference = 'Stop'
+$python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+if (!(Test-Path -LiteralPath $python)) { $python = 'python' }
+Push-Location -LiteralPath (Join-Path $PSScriptRoot 'src')
 try {
     & $python -B addon.py
     if($LASTEXITCODE -ne 0){throw 'Reader build failed. See docs/GUIDE.md for requirements.'}
