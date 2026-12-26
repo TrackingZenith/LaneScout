@@ -1,9 +1,9 @@
 # Lane Scout
 
-Find the easiest enemy lane in Deadlock. Lane Scout compares all three pairs and updates its pick when opponents swap.
+Find the easiest enemy lane in Deadlock. The pick updates when opponents swap.
 
-**[Set up Lane Scout](docs/GUIDE.md)** on Windows. No API key required.
+**[Download LaneScout.exe for Windows](https://github.com/TrackingZenith/LaneScout/raw/bb8e2932a75c4707a7c7f6921526ae252b85c0ca/LaneScout.exe)**
 
-Launch Deadlock from the app and press **Alt+Tab** during swaps. The lowest score is the recommended lane.
+Close Deadlock, sign in to Steam and open LaneScout.exe. Click **Set up and launch** the first time. Press **Alt+Tab** during swaps to see the pick.
 
-[Privacy and game risks](docs/SECURITY.md) | [How accurate is it?](docs/EVALUATION.md)
+The app is unsigned and uses a HUD add-on. [Setup and checksum](docs/GUIDE.md) | [Privacy and risks](docs/SECURITY.md) | [Accuracy](docs/EVALUATION.md)
